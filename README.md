@@ -1,4 +1,4 @@
-# Hệ thống Quản lý dự án – BKS
+# Hệ thống Quản lý dự án – T&T Helio
 
 Web quản lý dự án xây dựng có đăng nhập, phân quyền, khởi tạo lần đầu. Chạy trên Railway, deploy tự động từ GitHub.
 
