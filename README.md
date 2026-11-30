@@ -101,7 +101,7 @@ Các ràng buộc an toàn:
 - Khi bị khóa, đổi quyền hoặc đặt lại mật khẩu, người dùng bị đăng xuất ngay.
 
 ### Website giới thiệu
-- Nội dung nằm trong `views/website.html`, giao diện ở `public/web/`. Các chỗ gắn nhãn **MẪU** là nội dung mẫu cần thay. Khi thay xong: xóa thẻ `<meta name="robots" content="noindex...">` và khối `.sample-bar` để Google lập chỉ mục.
+- Nội dung nằm trong `views/website.html`, giao diện ở `public/web/`. Đã thay nội dung thật theo phiếu Excel (30/11/2026). Đang **ẩn** vì chưa có: hotline/email/Zalo, con số nổi bật, mục **Dự án tiêu biểu** (khối HTML để sẵn trong chú thích, bỏ chú thích và thêm lại link "Dự án" ở menu khi có dự án).
 - Ảnh dự án thật: đặt vào `public/web/du-an/` rồi thay khối `<div class="prj-img ...">` bằng `<img class="prj-img" src="/web/du-an/ten-anh.jpg" alt="...">`.
 - Form báo giá gọi `POST /api/public/bao-gia`. Chống spam: ô bẫy ẩn cho bot + tối đa 5 yêu cầu/giờ/IP.
 - **Gắn tên miền riêng** (vd. mua `tthelio.com.vn`):
