@@ -24,6 +24,7 @@
       <button data-tab="revenue">Doanh thu</button>
       <button data-tab="cost">Chi phí</button>
       <button data-tab="report">Báo cáo</button>
+      <button data-tab="quotes" data-role="admin editor">Báo giá <span id="q-new" class="tab-count" hidden></span></button>
       <button data-tab="users" data-role="admin">Tài khoản</button>
       <button data-tab="settings" data-role="admin">Cài đặt</button>
       <button data-tab="profile">Cá nhân</button>
@@ -177,6 +178,25 @@
         <div id="c-blocks" class="section-stack"></div>
       </div>
       <div id="c-empty" class="card empty" hidden>Chưa có công trình nào. Hãy thêm công trình ở tab <b>Dự án</b> trước.</div>
+    </section>
+
+    <!-- ================= BÁO GIÁ (yêu cầu từ website) ================= -->
+    <section id="tab-quotes" class="tab-panel" hidden>
+      <div class="card">
+        <div class="toolbar">
+          <h2>Yêu cầu báo giá từ website</h2>
+          <select id="q-filter" class="q-filter"><option value="">Tất cả trạng thái</option></select>
+          <input id="q-search" type="search" placeholder="Tìm tên, SĐT, địa chỉ...">
+          <a href="/gioi-thieu" target="_blank" rel="noopener"><button type="button">Xem website ↗</button></a>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Ngày gửi</th><th>Khách hàng</th><th>Liên hệ</th><th>Nhu cầu</th><th>Nội dung</th><th>Trạng thái</th><th>Ghi chú xử lý</th><th></th></tr></thead>
+            <tbody id="q-tbody"></tbody>
+          </table>
+        </div>
+        <p class="muted small">Khách gửi từ form trên trang <code>/gioi-thieu</code>. Đổi trạng thái hoặc ghi chú rồi bấm <b>Lưu</b>. Chỉ Quản trị được xóa.</p>
+      </div>
     </section>
 
     <!-- ================= TÀI KHOẢN ================= -->

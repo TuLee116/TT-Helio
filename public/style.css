@@ -108,6 +108,12 @@ legend { padding: 0 8px; font-size: 13px; font-weight: 700; color: var(--navy); 
 .tabs button.active { color: var(--navy); background: #fff; box-shadow: 0 4px 12px rgba(0,0,0,.15); }
 .user-box { display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 500; }
 .badge { font-size: 11px; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: rgba(255,255,255,.2); }
+.tab-count { display: inline-block; min-width: 18px; margin-left: 4px; padding: 0 6px; font-size: 11px; line-height: 18px; text-align: center; color: #fff; background: var(--red); border-radius: 999px; }
+.tab-count[hidden] { display: none; }
+#q-tbody tr.q-moi td:first-child { box-shadow: inset 3px 0 0 var(--teal); }
+#q-tbody select, #q-tbody input { min-width: 130px; padding: 6px 8px; font-size: 13px; }
+#q-tbody .q-text { max-width: 280px; white-space: pre-line; overflow-wrap: anywhere; }
+.q-filter { width: auto; }
 .badge.light { color: var(--teal); background: #dff7f4; }
 
 /* ---------- Nội dung ---------- */

@@ -3,7 +3,7 @@ const path = require('path');
 const crypto = require('crypto');
 const store = require('./lib/db');
 const auth = require('./lib/auth');
-const { TRANG_THAI, ROLES, validateProject, validateUser, validateSettings, validateContact, validateTarget, validateRevenue, validateTienVe, validateCost, validateTp, validateTpLine, validateTpPay, passwordErrors, passcodeErrors } = require('./lib/validate');
+const { TRANG_THAI, ROLES, validateProject, validateUser, validateSettings, validateContact, validateTarget, validateRevenue, validateTienVe, validateCost, validateTp, validateTpLine, validateTpPay, passwordErrors, passcodeErrors, LOAI_HINH_BG, TRANG_THAI_BG, validateQuote } = require('./lib/validate');
 const { buildContracts, summarizeContracts } = require('./lib/subcontract');
 const { KHOI_CHI_PHI, NHOM_CHI_PHI, summarizeCost, sortCost, costLine } = require('./lib/cost');
 const { summarizeProject } = require('./lib/dashboard');
@@ -16,6 +16,9 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 const APP_ENV = (process.env.APP_ENV || 'production').trim().toLowerCase();
 const SETUP_TOKEN = (process.env.SETUP_TOKEN || '').trim();
+// Tên miền dành cho website giới thiệu, cách nhau dấu phẩy (vd: tthelio.com.vn,www.tthelio.com.vn).
+// Vào bằng các tên miền này thì trang chủ "/" là website; tên miền khác (vd: quanly.tthelio.com.vn) vẫn là hệ thống quản lý.
+const WEBSITE_HOSTS = (process.env.WEBSITE_HOSTS || '').split(',').map((h) => h.trim().toLowerCase()).filter(Boolean);
 
 app.set('trust proxy', 1); // Railway đứng sau proxy HTTPS
 app.disable('x-powered-by');
@@ -46,6 +49,11 @@ app.get('/health', async (_req, res) => {
 });
 
 app.use(express.static(path.join(__dirname, 'public'), { index: false }));
+
+// Website giới thiệu công khai: không cần đăng nhập, vẫn hiển thị khi CSDL lỗi
+const websitePage = (_req, res) => res.sendFile(path.join(__dirname, 'views', 'website.html'));
+app.get('/gioi-thieu', websitePage);
+app.get('/', (req, res, next) => (WEBSITE_HOSTS.includes(req.hostname.toLowerCase()) ? websitePage(req, res) : next()));
 
 // Khi CSDL chưa sẵn sàng: trả trang báo lỗi rõ ràng thay vì 502
 app.use((req, res, next) => {
@@ -155,6 +163,25 @@ api.post('/auth/logout', wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 
+// ---------- Website: khách gửi yêu cầu báo giá (công khai) ----------
+//   Chống spam: ô bẫy ẩn "website" (người thật để trống) + tối đa 5 yêu cầu / giờ / IP
+const quoteHits = new Map();
+const str = (v) => String(v ?? '').trim();
+const QUOTE_WINDOW = 60 * 60e3, QUOTE_MAX = 5;
+api.post('/public/bao-gia', wrap(async (req, res) => {
+  const body = req.body || {};
+  if (str(body.website)) return res.status(201).json({ ok: true }); // bot điền ô bẫy -> giả vờ thành công, không lưu
+  const now = Date.now();
+  for (const [k, v] of quoteHits) if (now - v.first > QUOTE_WINDOW) quoteHits.delete(k);
+  const hit = quoteHits.get(req.ip) || { first: now, count: 0 };
+  if (hit.count >= QUOTE_MAX) return bad(res, 'Bạn đã gửi nhiều yêu cầu. Vui lòng thử lại sau hoặc gọi hotline.', 429);
+  const { data, errors } = validateQuote(body);
+  if (errors.length) return bad(res, errors);
+  hit.count++; quoteHits.set(req.ip, hit);
+  const id = await store.createQuote(data, String(req.ip || '').slice(0, 64));
+  console.log(`[NHẬT KÝ] Yêu cầu báo giá mới #${id} từ website`);
+  res.status(201).json({ ok: true });
+}));
 // Từ đây trở xuống: bắt buộc đăng nhập
 api.use(auth.requireAuth);
 
@@ -248,6 +275,27 @@ api.put('/lien-he', auth.requireRole('admin'), wrap(async (req, res) => {
   await store.saveSettings({ [CONTACT_KEY]: JSON.stringify(save) });
   console.log(`[NHẬT KÝ] ${req.user.username} sửa thông tin Liên hệ${save.phien_ban ? ` (ghi đè phiên bản ${save.phien_ban})` : ''}`);
   res.json(await readContact());
+}));
+
+// ---------- Tab Báo giá: yêu cầu từ website (Quản trị & Nhập liệu xem/xử lý; chỉ Quản trị xóa) ----------
+api.get('/bao-gia', auth.requireRole('admin', 'editor'), wrap(async (_req, res) => {
+  res.json({ trang_thai: TRANG_THAI_BG, loai_hinh: LOAI_HINH_BG, rows: await store.listQuotes() });
+}));
+api.put('/bao-gia/:id', auth.requireRole('admin', 'editor'), wrap(async (req, res) => {
+  const id = parseId(req.params.id);
+  if (!id) return bad(res, 'ID không hợp lệ');
+  const trang_thai = String(req.body?.trang_thai || '');
+  if (!TRANG_THAI_BG[trang_thai]) return bad(res, 'Trạng thái không hợp lệ');
+  const ghi_chu = String(req.body?.ghi_chu ?? '').trim().slice(0, 1000);
+  if (!(await store.updateQuote(id, { trang_thai, ghi_chu }, req.user.id))) return bad(res, 'Không tìm thấy yêu cầu', 404);
+  res.json({ ok: true });
+}));
+api.delete('/bao-gia/:id', auth.requireRole('admin'), wrap(async (req, res) => {
+  const id = parseId(req.params.id);
+  if (!id) return bad(res, 'ID không hợp lệ');
+  if (!(await store.deleteQuote(id))) return bad(res, 'Không tìm thấy yêu cầu', 404);
+  console.log(`[NHẬT KÝ] ${req.user.username} xóa yêu cầu báo giá #${id}`);
+  res.status(204).end();
 }));
 
 // ---------- Quản lý tài khoản (chỉ Quản trị) ----------

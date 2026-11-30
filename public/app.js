@@ -33,6 +33,8 @@ let users = [];
   const roleSel = $('#u-form [name=role]');
   if (roleSel) roleSel.innerHTML = Object.entries(META.roles).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('');
 
+  if ($('#tabs [data-tab="quotes"]')) loadQuotes().catch(() => {});
+
   let start = 'projects';
   try { start = localStorage.getItem('tab') || start; } catch {}
   showTab($(`#tabs [data-tab="${start}"]`) ? start : 'projects');
@@ -47,7 +49,7 @@ function applyBranding(s) {
 // =====================================================================
 // Tab
 // =====================================================================
-const loaders = { projects: loadProjects, revenue: loadRevenueTab, cost: loadCostTab, users: loadUsers, settings: loadSettings, profile: async () => {}, contact: loadContact, report: () => loadReport() };
+const loaders = { projects: loadProjects, revenue: loadRevenueTab, cost: loadCostTab, users: loadUsers, settings: loadSettings, profile: async () => {}, contact: loadContact, report: () => loadReport(), quotes: loadQuotes };
 
 function showTab(name) {
   $$('#tabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
@@ -55,7 +57,7 @@ function showTab(name) {
   try { localStorage.setItem('tab', name); } catch {}
   return Promise.resolve(loaders[name]()).catch((err) => alert(err.message));
 }
-$('#tabs').addEventListener('click', (e) => e.target.dataset.tab && showTab(e.target.dataset.tab));
+$('#tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) showTab(b.dataset.tab); });
 
 $('#btn-logout').addEventListener('click', async () => {
   await api('/api/auth/logout', { method: 'POST' }).catch(() => {});
@@ -1760,6 +1762,61 @@ async function onTpDlgClick(e) {
     }
   }
 }
+
+// =====================================================================
+// BÁO GIÁ – yêu cầu khách gửi từ website (Quản trị & Nhập liệu)
+// =====================================================================
+let QUOTES = { trang_thai: {}, rows: [] };
+async function loadQuotes() {
+  QUOTES = await api('/api/bao-gia');
+  const f = $('#q-filter');
+  if (f.options.length === 1) f.innerHTML += Object.entries(QUOTES.trang_thai).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('');
+  renderQuotes();
+}
+function renderQuotes() {
+  const st = $('#q-filter').value, kw = normVn($('#q-search').value);
+  const rows = QUOTES.rows.filter((r) => (!st || r.trang_thai === st)
+    && (!kw || normVn([r.ho_ten, r.sdt, r.email, r.dia_chi, r.noi_dung].join(' ')).includes(kw)));
+  const nNew = QUOTES.rows.filter((r) => r.trang_thai === 'moi').length;
+  $('#q-new').textContent = nNew;
+  $('#q-new').hidden = !nNew;
+  const stOpts = (cur) => Object.entries(QUOTES.trang_thai).map(([k, v]) => `<option value="${k}"${k === cur ? ' selected' : ''}>${esc(v)}</option>`).join('');
+  $('#q-tbody').innerHTML = rows.length ? rows.map((r) => `
+    <tr class="${r.trang_thai === 'moi' ? 'q-moi' : ''}">
+      <td class="muted">${dt(r.created_at)}</td>
+      <td><b>${esc(r.ho_ten)}</b>${r.dia_chi ? `<div class="muted small">${esc(r.dia_chi)}</div>` : ''}</td>
+      <td><a href="tel:${esc(r.sdt.replace(/[^0-9+]/g, ''))}">${esc(r.sdt)}</a>${r.email ? `<div class="small"><a href="mailto:${esc(r.email)}">${esc(r.email)}</a></div>` : ''}</td>
+      <td>${esc(r.loai_hinh)}${r.tien_dien ? `<div class="muted small">Tiền điện: ${esc(r.tien_dien)}</div>` : ''}</td>
+      <td class="q-text">${esc(r.noi_dung) || '<span class="muted">—</span>'}</td>
+      <td><select data-qst="${r.id}">${stOpts(r.trang_thai)}</select></td>
+      <td><input data-qnote="${r.id}" value="${esc(r.ghi_chu)}" maxlength="1000" placeholder="Ghi chú...">
+        ${r.updated_by_name ? `<div class="muted small">${esc(r.updated_by_name)} · ${dt(r.updated_at)}</div>` : ''}</td>
+      <td class="row-actions">
+        <button data-qsave="${r.id}">Lưu</button>
+        ${ME.role === 'admin' ? `<button class="danger" data-qdel="${r.id}">Xóa</button>` : ''}
+      </td>
+    </tr>`).join('') : `<tr><td colspan="8" class="center muted">Chưa có yêu cầu báo giá${st || kw ? ' phù hợp bộ lọc' : ''}</td></tr>`;
+}
+$('#q-filter')?.addEventListener('change', renderQuotes);
+$('#q-search')?.addEventListener('input', renderQuotes);
+$('#q-tbody')?.addEventListener('click', async (e) => {
+  const { qsave, qdel } = e.target.dataset;
+  try {
+    if (qsave) {
+      await api(`/api/bao-gia/${qsave}`, { method: 'PUT', body: JSON.stringify({
+        trang_thai: $(`[data-qst="${qsave}"]`).value, ghi_chu: $(`[data-qnote="${qsave}"]`).value }) });
+      await loadQuotes();
+    }
+    if (qdel) {
+      const r = QUOTES.rows.find((x) => x.id === Number(qdel));
+      if (!r || !confirm(`Xóa yêu cầu báo giá của "${r.ho_ten}" (${r.sdt})?`)) return;
+      await api(`/api/bao-gia/${qdel}`, { method: 'DELETE' });
+      await loadQuotes();
+    }
+  } catch (err) {
+    alert(err.message);
+  }
+});
 
 // =====================================================================
 // TÀI KHOẢN (Quản trị)

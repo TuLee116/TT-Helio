@@ -15,6 +15,8 @@ Web quản lý dự án xây dựng có đăng nhập, phân quyền, khởi t�
 | **Tài khoản** (Quản trị) | Tạo / sửa / khóa / xóa tài khoản, đặt lại mật khẩu, phân quyền. |
 | **Cài đặt** (Quản trị) | Đổi tên công ty, tên hệ thống. |
 | **Cá nhân** | Đổi mật khẩu của chính mình. |
+| **Website giới thiệu** (`/gioi-thieu`, công khai) | Trang giới thiệu công ty: Giới thiệu · Dịch vụ · Dự án tiêu biểu · Quy trình · Form yêu cầu báo giá. Không cần đăng nhập. |
+| **Báo giá** (Quản trị, Nhập liệu) | Danh sách yêu cầu khách gửi từ website: lọc theo trạng thái (Mới · Đang xử lý · Đã báo giá · Hủy), tìm kiếm, ghi chú xử lý. Số yêu cầu *Mới* hiện trên tab. Chỉ Quản trị được xóa. |
 
 ### Công thức Doanh thu
 - **Tiền VAT** = làm tròn(Giá trị trước VAT × VAT% ÷ 100), VAT là số nguyên 0–100
@@ -98,6 +100,16 @@ Các ràng buộc an toàn:
 - Không ai tự hạ quyền, tự khóa hoặc tự xóa tài khoản của chính mình.
 - Khi bị khóa, đổi quyền hoặc đặt lại mật khẩu, người dùng bị đăng xuất ngay.
 
+### Website giới thiệu
+- Nội dung nằm trong `views/website.html`, giao diện ở `public/web/`. Các chỗ gắn nhãn **MẪU** là nội dung mẫu cần thay. Khi thay xong: xóa thẻ `<meta name="robots" content="noindex...">` và khối `.sample-bar` để Google lập chỉ mục.
+- Ảnh dự án thật: đặt vào `public/web/du-an/` rồi thay khối `<div class="prj-img ...">` bằng `<img class="prj-img" src="/web/du-an/ten-anh.jpg" alt="...">`.
+- Form báo giá gọi `POST /api/public/bao-gia`. Chống spam: ô bẫy ẩn cho bot + tối đa 5 yêu cầu/giờ/IP.
+- **Gắn tên miền riêng** (vd. mua `tthelio.com.vn`):
+  1. Railway → service web → **Settings → Networking → Custom Domain**: thêm `tthelio.com.vn`, `www.tthelio.com.vn` và `quanly.tthelio.com.vn`. Railway hiện bản ghi DNS (CNAME) cần khai báo.
+  2. Vào trang quản lý tên miền (nơi mua) → thêm đúng các bản ghi Railway yêu cầu. Chờ DNS cập nhật (vài phút – vài giờ), Railway tự cấp SSL.
+  3. Railway → **Variables**: `WEBSITE_HOSTS=tthelio.com.vn,www.tthelio.com.vn`.
+  4. Kết quả: `tthelio.com.vn` mở website; `quanly.tthelio.com.vn` (và domain *.up.railway.app) mở hệ thống quản lý như cũ.
+
 ## Phiên bản
 Dạng **V[lần cập nhật trong ngày].[dd].[mm].[yy]**, ví dụ `V01.16.10.26` = lần cập nhật thứ 1 trong ngày 16/10/2026; lần 2 cùng ngày là `V02.16.10.26`; sang ngày mới quay về `V01`.
 Lưu trong `version.json`, hiển thị ở tab **Liên hệ**. Trước mỗi lần phát hành chạy `node scripts/bump-version.js` (tự tính theo giờ Việt Nam).
@@ -109,8 +121,8 @@ server.js          # Trang + API
 lib/db.js          # PostgreSQL (tự tạo bảng) / bộ nhớ tạm khi chạy thử
 lib/auth.js        # Mật khẩu, phiên đăng nhập, phân quyền, chống dò mật khẩu
 lib/validate.js    # Kiểm tra dữ liệu
-views/             # index.html, login.html, setup.html
-public/            # CSS + JS giao diện
+views/             # index.html, login.html, setup.html, website.html (website giới thiệu)
+public/            # CSS + JS giao diện; public/web/ = website giới thiệu
 railway.json       # Cấu hình deploy
 ```
 
@@ -122,6 +134,7 @@ railway.json       # Cấu hình deploy
    |---|---|
    | `DATABASE_URL` | **New Variable → Add Reference → Postgres → DATABASE_URL**, hoặc dán giá trị copy từ tab Variables của Postgres |
    | `SETUP_TOKEN` | Một chuỗi bí mật bất kỳ (khuyến nghị) |
+   | `WEBSITE_HOSTS` | (Tùy chọn) Tên miền mở website giới thiệu ở trang chủ, cách nhau dấu phẩy |
 4. **Settings → Networking → Generate Domain**.
 5. Mở domain → trang **Khởi tạo hệ thống** hiện ra → nhập thông tin → xong.
 6. Kiểm tra `https://<domain>/health` → `{"status":"ok","db":"postgres"}`.
@@ -142,6 +155,9 @@ npm start            # http://localhost:3000 – dùng bộ nhớ tạm
 | GET | `/api/meta` | Công khai |
 | POST | `/api/setup` | Chỉ khi chưa có tài khoản |
 | POST | `/api/auth/login`, `/api/auth/logout` | Công khai |
+| POST | `/api/public/bao-gia` (form website) | Công khai, tối đa 5 lần/giờ/IP |
+| GET · PUT | `/api/bao-gia`, `/api/bao-gia/:id` | Quản trị, Nhập liệu |
+| DELETE | `/api/bao-gia/:id` | Quản trị |
 | GET | `/api/auth/me` · POST `/api/auth/change-password` | Đã đăng nhập |
 | GET | `/api/du-an` | Đã đăng nhập |
 | POST/PUT/DELETE | `/api/du-an[/:id]` | Quản trị, Nhập liệu |
